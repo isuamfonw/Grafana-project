@@ -1,0 +1,10 @@
+[Container]
+Image=quay.io/prometheus/node-exporter:latest
+Network=host
+PodmanArgs=--pid=host --uts=host
+Volume=/:/host:ro,rslave
+Exec=--path.rootfs=/host --collector.cpu.info
+[Service]
+Restart=always
+[Install]
+WantedBy=default.target

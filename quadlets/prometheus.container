@@ -1,0 +1,10 @@
+[Container]
+Image=quay.io/prometheus/prometheus:latest
+Network=host
+Volume=/home/isuamfonw/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro,Z
+Volume=prometheus-data:/prometheus
+Exec=--config.file=/etc/prometheus/prometheus.yml --storage.tsdb.path=/prometheus --storage.tsdb.retention.time=15d --web.listen-address=:9091
+[Service]
+Restart=always
+[Install]
+WantedBy=default.target

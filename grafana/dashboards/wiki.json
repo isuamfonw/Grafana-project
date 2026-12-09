@@ -1,0 +1,257 @@
+{
+  "uid": "monitoring-wiki",
+  "title": "Monitoring Wiki",
+  "tags": [
+    "wiki",
+    "docs"
+  ],
+  "editable": true,
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "row",
+      "title": "Overview",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": 2,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "h": 11,
+        "w": 24,
+        "x": 0,
+        "y": 1
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "# Monitoring Wiki\n\n**monitor01** (192.168.118.135) runs a small monitoring setup made of three rootless Podman containers, managed as **systemd user services** for the user `isuamfonw`. They restart on failure and start at boot (lingering is enabled).\n\n| Component | URL | Purpose |\n|---|---|---|\n| **Grafana** | [http://localhost:3000](http://localhost:3000) | Dashboards (this site) |\n| **Prometheus** | [http://localhost:9091](http://localhost:9091) | Collects and stores metrics (kept for 15 days) |\n| **node_exporter** | [http://localhost:9100/metrics](http://localhost:9100/metrics) | Exposes this VM's CPU, memory, disk and network metrics |\n\nPrometheus is on **9091**, not the usual 9090, because Cockpit (the RHEL web console) already uses 9090.\n\nIt monitors **three VMs**, listed under *Monitored machines* below.\n\n**Dashboards:**\n- [Fleet Overview](/d/fleet-overview) is the **home page**: all machines at once (status table plus CPU, memory, load, network and disk graphs). Click a host name to open its detail view.\n- [Node Exporter Full](/d/rYdddlPWk) shows one machine in depth. Pick it from the **Host** drop-down. Its *System Information* row at the top shows the OS, kernel, CPU, RAM and storage."
+      }
+    },
+    {
+      "id": 3,
+      "type": "row",
+      "title": "Monitored machines",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      }
+    },
+    {
+      "id": 4,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Monitored machines\n\nAll three are VMware VMs on the same laptop (Intel i7-13700H host), on the 192.168.118.0/24 network.\n\n| Hostname | IP | OS | vCPUs | Exporter | How it's installed |\n|---|---|---|---|---|---|\n| **monitor01** | 192.168.118.135 | RHEL 10.3 | 8 | node_exporter :9100 | Rootless Podman container (this monitoring server) |\n| **monitor02** | 192.168.118.128 | Ubuntu 24.04.3 LTS | 4 | node_exporter :9100 | Ubuntu package `prometheus-node-exporter` (1.7.0) |\n| **kali** | 192.168.118.133 | Kali Linux Rolling | 4 | node_exporter :9100 | Debian package `prometheus-node-exporter` |\n\n**In Grafana**, choose a machine by its address in the **Host** drop-down (`localhost:9100` is monitor01).\n\n**CPU model collection** (`--collector.cpu.info`) is on for all three. On monitor02 and kali it's set in `/etc/default/prometheus-node-exporter` (`ARGS=\"... --collector.cpu.info\"`); on monitor01 it's in `~/.config/containers/systemd/node-exporter.container`.\n\n**Prometheus config** (`~/monitoring/prometheus/prometheus.yml`). Each target has `host` and `ip` labels, which Fleet Overview uses for names:\n```yaml\n  - job_name: node\n    static_configs:\n      - targets: ['localhost:9100']\n        labels: { host: monitor01, ip: 192.168.118.135 }\n      - targets: ['192.168.118.128:9100']\n        labels: { host: monitor02, ip: 192.168.118.128 }\n      - targets: ['192.168.118.133:9100']\n        labels: { host: kali, ip: 192.168.118.133 }\n```\nIf you rename a machine, update its `host` label too.\n\n**Remote access:** monitor02 has no SSH server, so changes on it are made at its own console."
+      }
+    },
+    {
+      "id": 5,
+      "type": "row",
+      "title": "Files & locations",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 27
+      }
+    },
+    {
+      "id": 6,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 28
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Where everything lives\n\n| Path | What it is |\n|---|---|\n| `~/monitoring/prometheus/prometheus.yml` | Prometheus config: which targets to scrape |\n| `~/monitoring/grafana/provisioning/datasources/` | Grafana data source (Prometheus, uid `prometheus`) |\n| `~/monitoring/grafana/provisioning/dashboards/` | Tells Grafana to load dashboards from files |\n| `~/monitoring/grafana/dashboards/*.json` | Dashboard files: `fleet-overview.json` (home page), `node-exporter-full.json`, and this wiki (`wiki.json`) |\n| `~/monitoring/grafana/node-exporter-full.json.bak` | Original Node Exporter Full dashboard, before the System Information row was added |\n| `~/.config/containers/systemd/*.container` | Quadlet files that define each container/service |\n| Podman volumes `systemd-grafana-data`, `systemd-prometheus-data` | Grafana's database (users, settings) and Prometheus's stored metrics |\n\n> **Provisioned dashboards are loaded from files.** If you change one in the Grafana UI, the change is not saved to the file. Edit the JSON file instead (Grafana picks it up within about 10 seconds), or use **Save as** to make an editable copy."
+      }
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Common tasks",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 36
+      }
+    },
+    {
+      "id": 8,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 37
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Everyday commands\n\n```bash\n# Status of all three services\nsystemctl --user status grafana prometheus node-exporter\n\n# Restart one (e.g. after editing its config)\nsystemctl --user restart prometheus\n\n# Follow logs\npodman logs -f systemd-grafana\npodman logs -f systemd-prometheus\n\n# Update to the latest images\npodman pull quay.io/prometheus/prometheus:latest quay.io/prometheus/node-exporter:latest docker.io/grafana/grafana-oss:latest\nsystemctl --user restart grafana prometheus node-exporter\n```\n\n**Check Prometheus targets:** open [Status \u2192 Targets](http://localhost:9091/targets). Every target should show **UP**.\n\n**After editing a `.container` file**, run `systemctl --user daemon-reload` and then restart that service."
+      }
+    },
+    {
+      "id": 9,
+      "type": "row",
+      "title": "Monitor another server",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      }
+    },
+    {
+      "id": 10,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "h": 16,
+        "w": 24,
+        "x": 0,
+        "y": 47
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Adding another machine\n\nAny OS works; it doesn't need to be Red Hat. This VM just has to reach it on the exporter's port.\n\n**1. Install an exporter on the new machine**\n\n| OS | Command |\n|---|---|\n| Ubuntu / Debian / Kali | `sudo apt install prometheus-node-exporter` |\n| RHEL / Rocky / Fedora | Container: `podman run -d --name node-exporter --restart=always --net host --pid host --uts host -v /:/host:ro,rslave quay.io/prometheus/node-exporter --path.rootfs=/host --collector.cpu.info` |\n| Windows | windows_exporter MSI (port **9182**). Needs a Windows dashboard; Node Exporter Full is Linux-only |\n\n**2. Turn on CPU model collection and start it (Debian-family package)**\n```bash\nF=/etc/default/prometheus-node-exporter\ngrep -q '^ARGS=' $F && sudo sed -i 's/^ARGS=\"\\(.*\\)\"/ARGS=\"\\1 --collector.cpu.info\"/' $F || echo 'ARGS=\"--collector.cpu.info\"' | sudo tee -a $F\nsudo systemctl enable --now prometheus-node-exporter\nsudo systemctl restart prometheus-node-exporter\n```\nThe service may be installed but **inactive (dead)**, which is why `enable --now` matters (this happened on kali).\n\n**3. Firewall on the new machine**: allow only this VM: `sudo ufw allow from 192.168.118.135 to any port 9100 proto tcp` (or the firewalld rich rule).\n\n**4. On monitor01**, test with `curl http://NEW_IP:9100/metrics | head`, add a new `- targets: ['NEW_IP:9100']` entry with `labels: { host: NAME, ip: NEW_IP }` in `prometheus.yml` (without the `host` label it won't appear in Fleet Overview), run `systemctl --user restart prometheus`, and check [Targets](http://localhost:9091/targets). Then add it to the *Monitored machines* table above."
+      }
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Access from other computers",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 63
+      }
+    },
+    {
+      "id": 12,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 64
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Firewall\n\nfirewalld is on, so by default these pages only work from inside the VM. To reach them from your host machine at `http://192.168.118.135:3000`, run (needs sudo):\n\n```bash\nsudo firewall-cmd --permanent --add-port=3000/tcp --add-port=9091/tcp\nsudo firewall-cmd --reload\n```\n\nOpening 3000 is enough for dashboards. Only open 9091 if you need the Prometheus UI itself; Prometheus has no login."
+      }
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Troubleshooting",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 70
+      }
+    },
+    {
+      "id": 14,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 71
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## When something is wrong\n\n| Symptom | Check |\n|---|---|\n| Panels show **No data** | Is Prometheus up? Open [Targets](http://localhost:9091/targets). Is the dashboard's time range too short or in the future? |\n| A target is **DOWN** | `curl localhost:9100/metrics` on that host; firewall on the target; typo in `prometheus.yml` |\n| Prometheus won't start | `podman logs systemd-prometheus`; usually a YAML error in `prometheus.yml` (indentation) |\n| Grafana won't load | `podman logs systemd-grafana`; check that port 3000 isn't taken: `ss -ltnp | grep 3000` |\n| Forgot the Grafana admin password | `podman exec -it systemd-grafana grafana cli admin reset-admin-password NEWPASS` |\n| Services gone after reboot | `loginctl show-user $USER -p Linger` should say `Linger=yes` |\n| A target is DOWN with *connection refused* | Exporter not running on that machine: `systemctl status prometheus-node-exporter`; check `ss -ltn \\| grep 9100` shows `*:9100` |\n| **CPU Model** panel empty | That machine's exporter lacks `--collector.cpu.info` |\n| Wrong hostname shown for monitor01 | The container must share the host's hostname (`--uts=host` in `node-exporter.container`); restart node-exporter after renaming |\n| VM low on memory | `free -h`; lower Prometheus retention in `prometheus.container` (`--storage.tsdb.retention.time`) |"
+      }
+    },
+    {
+      "id": 15,
+      "type": "row",
+      "title": "Backup & removal",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 83
+      }
+    },
+    {
+      "id": 16,
+      "type": "text",
+      "title": "",
+      "transparent": true,
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 84
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "## Backup\n\n```bash\npodman volume export systemd-grafana-data > grafana-data.tar\ntar czf monitoring-config.tgz ~/monitoring ~/.config/containers/systemd\n```\n\n## Remove everything\n\n```bash\nsystemctl --user stop grafana prometheus node-exporter\nrm ~/.config/containers/systemd/{grafana,prometheus,node-exporter}.container\nsystemctl --user daemon-reload\npodman volume rm systemd-grafana-data systemd-prometheus-data\nrm -rf ~/monitoring\n```\n\n*To edit this wiki, change `~/monitoring/grafana/dashboards/wiki.json`.*"
+      }
+    }
+  ],
+  "links": [
+    {
+      "title": "Node Exporter Full",
+      "type": "link",
+      "icon": "dashboard",
+      "url": "/d/rYdddlPWk",
+      "targetBlank": false
+    }
+  ]
+}
